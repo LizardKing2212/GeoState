@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>GeoState - Mobile Commander</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/geo/play/style.css">
+</head>
+<body>
+  <!-- Join Screen Overlay -->
+  <div id="join-screen" class="mobile-screen active">
+    <div class="join-card">
+      <div class="card-top-nav">
+        <a href="/" class="back-menu-pill">← Main Menu</a>
+      </div>
+      <div class="join-card-brand">
+        <div class="brand-crest">⚡</div>
+        <h1 class="brand-title">GEO<span class="accent">STATE</span></h1>
+        <p class="brand-subtitle">Join a Live Match</p>
+      </div>
+
+      <div class="join-card-body">
+        <form id="join-form">
+          <div class="input-group">
+            <label for="room-code-input">4-LETTER ROOM CODE</label>
+            <input type="text" id="room-code-input" maxlength="4" placeholder="ABCD" autocomplete="off" autocorrect="off" autocapitalize="characters" required>
+            <div id="join-room-status" class="join-field-hint">Enter a room code to preview open colors</div>
+          </div>
+
+          <div class="input-group">
+            <label for="player-name-input">COMMANDER CALLSIGN</label>
+            <input type="text" id="player-name-input" maxlength="14" placeholder="Nova" required>
+          </div>
+
+          <div class="input-group">
+            <label>PREFERRED COLOR</label>
+            <div id="join-color-palette" class="join-color-palette-grid"></div>
+            <div id="join-color-status" class="join-field-hint">Tap an available color</div>
+          </div>
+
+          <button type="submit" id="btn-join" class="btn-primary">
+            CONNECT TO BATTLE
+          </button>
+        </form>
+
+        <div id="join-error" class="error-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Waiting Lobby Screen -->
+  <div id="lobby-screen" class="mobile-screen">
+    <div class="lobby-wait-card">
+      <div class="lobby-left-col">
+        <div id="lobby-spinner" class="spinner"></div>
+        <div class="player-badge-preview">
+          <div id="lobby-player-color" class="color-dot"></div>
+          <h2 id="lobby-player-name">Commander</h2>
+        </div>
+        <p class="wait-text">ROOM <span id="lobby-room-display">----</span></p>
+
+        <!-- Host + Play Invite Panel (visible only when this device is the room host) -->
+        <div id="lobby-host-invite" class="lobby-host-invite" style="display: none;">
+          <div class="host-invite-actions">
+            <button type="button" id="btn-lobby-copy-link" class="mini-action-btn">📋 Copy Invite Link</button>
+            <button type="button" id="btn-lobby-toggle-qr" class="mini-action-btn">📷 QR Code</button>
+          </div>
+          <div id="lobby-qr-wrap" class="lobby-qr-wrap" style="display: none;">
+            <img id="lobby-qr-img" src="" alt="Scan to join room">
+            <div id="lobby-join-url" class="lobby-join-url"></div>
+          </div>
+        </div>
+
+        <div class="lobby-meta-pills">
+          <div id="lobby-mode-pill" class="lobby-diff-pill">
+            <span class="diff-tag">MODE:</span>
+            <span id="lobby-mode-val" class="diff-val">⚔️ FREE-FOR-ALL</span>
+          </div>
+          <div id="lobby-team-box" class="lobby-diff-pill" style="display: none; cursor: pointer;">
+            <span class="diff-tag">YOUR TEAM:</span>
+            <span id="lobby-team-val" class="diff-val" style="color:#00f0ff; font-weight:800;">🔷 ALPHA (TAP TO SWITCH)</span>
+          </div>
+          <div id="lobby-diff-pill" class="lobby-diff-pill">
+            <span class="diff-tag">AI DIFFICULTY:</span>
+            <span id="lobby-diff-val" class="diff-val">🟡 MEDIUM</span>
+          </div>
+          <div id="lobby-map-pill" class="lobby-diff-pill" style="cursor: pointer;">
+            <span class="diff-tag">MAP SIZE:</span>
+            <span id="lobby-map-val" class="diff-val">🌌 LARGE (34) (TAP TO CYCLE)</span>
+          </div>
+
+          <!-- Interactive Color Palette Selector -->
+          <div class="lobby-color-picker-box">
+            <div class="color-picker-title">FACTION COLOR:</div>
+            <div id="lobby-color-palette" class="color-palette-grid"></div>
+            <div id="lobby-color-status" class="color-picker-status">TAP A COLOR TO CLAIM IT</div>
+          </div>
+        </div>
+      </div>
+      <div class="lobby-right-col">
+        <!-- Live Roster List -->
+        <div class="lobby-roster-box">
+          <div class="lobby-roster-header">
+            <span>FACTIONS (<span id="lobby-roster-count">0</span>/10)</span>
+            <button type="button" id="btn-lobby-add-bot" class="mini-action-btn" style="display: none;">+ AI Bot</button>
+          </div>
+          <div id="lobby-roster-list" class="lobby-roster-list"></div>
+        </div>
+
+        <div class="instruction-box">
+          <div class="instruction-title">HOW TO COMMAND:</div>
+          <div class="inst-item">👉 <strong>Drag</strong> (or tap) from your sector to target to attack or reinforce!</div>
+          <div class="inst-item">💥 <strong>Opposing troop streams cancel 1-for-1</strong> mid-route!</div>
+          <div class="inst-item">⚡ <strong>Spend Energy</strong> on the bottom bar to upgrade, build walls, or blitz!</div>
+        </div>
+
+        <button type="button" id="btn-lobby-start-game" class="btn-primary" style="display: none; margin-bottom: 10px;">
+          START CONQUEST →
+        </button>
+        <div id="lobby-host-notice" class="host-notice">Waiting for host to start conquest...</div>
+        <button type="button" id="btn-lobby-leave" class="btn-secondary-link">← Leave to Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Battle Screen -->
+  <div id="battle-screen" class="mobile-screen">
+    <!-- Top Floating Status Header -->
+    <header id="mobile-header">
+      <div class="commander-identity">
+        <div id="commander-color-dot" class="color-dot"></div>
+        <div class="identity-text">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span id="commander-name" class="callsign">---</span>
+            <span id="commander-team-badge" style="display:none; font-size:0.7rem; font-weight:800; padding:1px 5px; border-radius:4px; font-family:var(--font-display);"></span>
+          </div>
+          <span id="empire-stats" class="sub-stat">0 Sectors</span>
+        </div>
+      </div>
+
+      <div class="resource-pill">
+        <span class="res-icon">⚡</span>
+        <span id="energy-val" class="res-val">0</span>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-sound-toggle" class="mode-toggle-btn" title="Toggle Sound FX">
+          🔇
+        </button>
+        <button id="btn-rotate-toggle" class="mode-toggle-btn" title="Toggle horizontal/vertical view">
+          📺 HORIZ
+        </button>
+        <button id="btn-fullscreen" class="mode-toggle-btn" title="Toggle full screen over search bar">
+          ⛶ FULL
+        </button>
+        <button id="btn-zoom-toggle" class="mode-toggle-btn" title="Toggle Zoom">
+          🔍 ZOOM
+        </button>
+      </div>
+    </header>
+
+    <!-- King of the Hill Objective Banner (Mobile) -->
+    <div id="mobile-koth-bar" class="mobile-koth-bar" style="display: none;">
+      <div class="koth-mobile-left">
+        <span class="koth-crown-icon">👑</span>
+        <span id="mobile-koth-status" class="koth-mobile-status">HOLD THE CORE: UNCLAIMED</span>
+      </div>
+      <div class="koth-mobile-right">
+        <span class="koth-mobile-pts-label">YOUR SCORE:</span>
+        <span id="mobile-koth-score" class="koth-mobile-score">0 / 100</span>
+      </div>
+    </div>
+
+    <!-- Tactical Radar Viewport -->
+    <main id="radar-viewport">
+      <canvas id="radar-canvas"></canvas>
+      <div id="selection-tip" class="radar-tip">Drag from your territory &rarr; release on target to invade!</div>
+
+      <!-- Quick Recenter Base Floating HUD Button (visible when zoomed or panned) -->
+      <button id="radar-recenter-btn" class="radar-hud-btn" style="display: none;" title="Center camera on your citadel">
+        🎯 <span class="hud-btn-text">MY BASE</span>
+      </button>
+
+      <!-- Hellfire Barrage Interactive Drag Banner (Mobile) -->
+      <div id="fire-rain-overlay" class="fire-rain-overlay" style="display: none;">
+        <div class="fire-rain-banner">
+          <span class="fire-rain-icon">🔥</span>
+          <div class="fire-rain-body">
+            <span class="fire-rain-title">👀 LOOK AT THE BIG SCREEN!</span>
+            <span class="fire-rain-subtitle">DRAG YOUR FINGER TO RAIN FIRE!</span>
+          </div>
+          <div class="fire-rain-timer-badge" id="fire-rain-timer">5.0s</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Tactical Upgrade Tray -->
+    <footer id="upgrade-drawer">
+      <!-- Active Commander Tray -->
+      <div id="commander-tray" class="upgrade-row active">
+        <!-- Upgrade 1: Production Rate -->
+        <button id="btn-upg-prod" class="upg-card" data-type="production">
+          <div class="upg-header">
+            <span class="upg-icon">⚡</span>
+            <span class="upg-name">Spawn Rate</span>
+          </div>
+          <div class="upg-footer">
+            <span id="prod-lvl" class="upg-lvl">Lvl 1</span>
+            <span id="prod-cost" class="upg-cost">80⚡</span>
+          </div>
+        </button>
+
+        <!-- Upgrade 2: March Speed -->
+        <button id="btn-upg-speed" class="upg-card" data-type="speed">
+          <div class="upg-header">
+            <span class="upg-icon">🚀</span>
+            <span class="upg-name">Velocity</span>
+          </div>
+          <div class="upg-footer">
+            <span id="speed-lvl" class="upg-lvl">Lvl 1</span>
+            <span id="speed-cost" class="upg-cost">70⚡</span>
+          </div>
+        </button>
+
+        <!-- Upgrade 3: Fortify Wall (Drag & drop or tap onto owned sector to build 30 HP Kinetic Barricade) -->
+        <button id="btn-deploy-wall" class="upg-card wall-card" title="Drag & drop or tap onto an owned sector to build a 30 HP Kinetic Wall">
+          <div class="upg-header">
+            <span class="upg-icon">🛡️</span>
+            <span class="upg-name">Wall +30</span>
+          </div>
+          <div class="upg-footer">
+            <span id="wall-status" class="upg-lvl">Drag/Tap</span>
+            <span id="wall-cost" class="upg-cost">150⚡</span>
+          </div>
+        </button>
+
+        <!-- Active Ability: Blitz Overdrive -->
+        <button id="btn-blitz" class="upg-card blitz-card">
+          <div class="upg-header">
+            <span class="upg-icon">🔥</span>
+            <span class="upg-name">Overdrive</span>
+          </div>
+          <div class="upg-footer">
+            <span id="blitz-status" class="upg-lvl">3x Boost</span>
+            <span id="blitz-cost" class="upg-cost">150⚡</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Eliminated Player: Rogue Phantom Saboteur Arsenal -->
+      <div id="phantom-tray" class="upgrade-row phantom-row">
+        <!-- Overclock Tap Mashing Generator -->
+        <button id="btn-phantom-overclock" class="upg-card overclock-card" title="Rapid tap to charge Spite Energy!">
+          <div class="upg-header">
+            <span class="upg-icon">⚡</span>
+            <span class="upg-name">Overclock</span>
+          </div>
+          <div class="upg-footer">
+            <span class="upg-lvl">Mash!</span>
+            <span class="upg-cost">+3⚡</span>
+          </div>
+        </button>
+
+        <!-- Phantom Ability 1: EMP Lockdown -->
+        <button id="btn-phantom-emp" class="upg-card phantom-card" data-ability="emp">
+          <div class="upg-header">
+            <span class="upg-icon">⚡</span>
+            <span class="upg-name">EMP Lock</span>
+          </div>
+          <div class="upg-footer">
+            <span id="emp-cd" class="upg-lvl">Ready</span>
+            <span class="upg-cost">40⚡</span>
+          </div>
+        </button>
+
+        <!-- Phantom Ability 2: Quantum Vortex -->
+        <button id="btn-phantom-rift" class="upg-card phantom-card" data-ability="rift">
+          <div class="upg-header">
+            <span class="upg-icon">🌀</span>
+            <span class="upg-name">Vortex</span>
+          </div>
+          <div class="upg-footer">
+            <span id="rift-cd" class="upg-lvl">Ready</span>
+            <span class="upg-cost">65⚡</span>
+          </div>
+        </button>
+
+        <!-- Phantom Ability 3: Kinetic Orbital Strike (Upgrades to Hellfire Barrage after 5 casts) -->
+        <button id="btn-phantom-orbital" class="upg-card phantom-card orbital-card" data-ability="orbital">
+          <div class="upg-header">
+            <span id="orbital-icon" class="upg-icon">🛰️</span>
+            <span id="orbital-name" class="upg-name">Orbital</span>
+          </div>
+          <div class="upg-footer">
+            <span id="orbital-cd" class="upg-lvl">Ready</span>
+            <span id="orbital-cost" class="upg-cost">110⚡</span>
+          </div>
+        </button>
+
+        <!-- Phantom Ability 4: Force Field (10s Impenetrable Barrier) -->
+        <button id="btn-phantom-shield" class="upg-card phantom-card shield-card" data-ability="shield" title="Deploy an impenetrable 10-second barrier on any sector">
+          <div class="upg-header">
+            <span class="upg-icon">🌐</span>
+            <span class="upg-name">Shield</span>
+          </div>
+          <div class="upg-footer">
+            <span id="shield-cd" class="upg-lvl">Ready</span>
+            <span class="upg-cost">50⚡</span>
+          </div>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Eliminated / Rogue Phantom Glitch Screen Overlay -->
+  <div id="glitch-overlay" class="glitch-screen">
+    <div class="glitch-scanlines"></div>
+    <div class="glitch-vignette"></div>
+    <div class="glitch-content">
+      <button id="btn-glitch-close-x" class="glitch-close-x" title="Dismiss overlay" aria-label="Close overlay">&times;</button>
+      <div class="glitch-badge">SYSTEM OVERRIDE // PROTOCOL 0xVOID</div>
+      <h1 class="glitch-title" data-text="CITADEL DESTROYED">CITADEL DESTROYED</h1>
+      <div class="glitch-sub">💀 FACTION ELIMINATED FROM SURFACE 💀</div>
+
+      <div class="glitch-protocol">
+        <div class="protocol-tag">GHOST MATRIX ONLINE</div>
+        <h2>ROGUE PHANTOM ACTIVATED</h2>
+        <p>You have been erased from the map, but your consciousness has infiltrated the orbital grid. Exact revenge and sabotage the living room commanders!</p>
+
+        <div class="glitch-powers-preview">
+          <div class="power-preview-item">
+            <span class="p-icon">⚡</span>
+            <div><strong>EMP Lockdown:</strong> Freeze enemy sectors & troop production</div>
+          </div>
+          <div class="power-preview-item">
+            <span class="p-icon">🌀</span>
+            <div><strong>Quantum Vortex:</strong> Swallow marching troops into the void</div>
+          </div>
+          <div class="power-preview-item">
+            <span class="p-icon">🛰️</span>
+            <div><strong>Orbital Strike:</strong> Call down a massive kinetic laser dealing 75% damage or shattering shields</div>
+          </div>
+          <div class="power-preview-item">
+            <span class="p-icon">🌐</span>
+            <div><strong>Force Field:</strong> Deploy a 10s impenetrable barrier on any sector</div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-dismiss-glitch" class="btn-glitch-action">
+        😈 INITIATE SABOTAGE PROTOCOL 😈
+      </button>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Overlay -->
+  <div id="gameover-screen" class="mobile-screen">
+    <div class="gameover-card">
+      <div id="gameover-icon" class="go-icon">🏆</div>
+      <h1 id="gameover-title">MATCH FINISHED</h1>
+      <div id="gameover-winner-name" class="go-winner-name"></div>
+      <p id="gameover-msg">Look up at the TV screen for final galactic stats!</p>
+      <div id="gameover-stats-grid" class="go-stats-grid" style="display: none;">
+        <div class="go-stat"><span id="go-stat-sectors" class="go-stat-val">0</span><span class="go-stat-lbl">Sectors</span></div>
+        <div class="go-stat"><span id="go-stat-troops" class="go-stat-val">0</span><span class="go-stat-lbl">Troops</span></div>
+        <div class="go-stat"><span id="go-stat-clashes" class="go-stat-val">0</span><span class="go-stat-lbl">Clashes</span></div>
+        <div class="go-stat"><span id="go-stat-time" class="go-stat-val">0:00</span><span class="go-stat-lbl">Time</span></div>
+      </div>
+      <div class="go-actions">
+        <button type="button" id="btn-go-play-again" class="btn-primary" style="display: none;">PLAY AGAIN</button>
+        <button type="button" id="btn-go-return-lobby" class="btn-secondary-outline" style="display: none;">RETURN TO LOBBY</button>
+        <button type="button" id="btn-go-main-menu" class="btn-secondary-link">← Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Socket, Audio & Constants -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/geoConstants.js"></script>
+  <script src="/geo/host/audio.js"></script>
+  <script src="/geo/play/controller.js"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121516">
+  <title>Emberwild · Digital Tabletop</title>
+  <link rel="stylesheet" href="/arena/style.css">
+  <script defer src="/socket.io/socket.io.js"></script>
+  <script defer src="/shared/arena.js"></script>
+  <script defer src="/arena/render.js"></script>
+  <script defer src="/arena/play.js"></script>
+</head>
+<body>
+  <header class="masthead" id="masthead">
+    <a class="brand" href="/"><span>✦</span> Digital Tabletop</a>
+    <button class="quiet" id="sound" type="button" aria-pressed="false">Sound off</button>
+  </header>
+  <main id="front">
+    <section id="home" class="hero">
+      <div class="hero-copy">
+        <span class="overline">Digital Tabletop party arena</span>
+        <h1>Emberwild</h1>
+        <p>Bank a live ember off shrine walls, fire it back at your friends, and make the next hit explode.</p>
+        <div class="mode-links">
+          <a href="/arena/?mode=join"><span>Join</span><small>Enter a room code</small></a>
+          <a href="/arena/?mode=host"><span>Host</span><small>Start a room and play</small></a>
+          <a href="/arena/?mode=screen"><span>Host Big Screen</span><small>Run the match on a TV</small></a>
+        </div>
+      </div>
+    </section>
+    <section id="setup" class="page" hidden>
+      <a class="back" href="/arena/">‹ Emberwild</a>
+      <h1 id="setup-title">Choose your fighter</h1>
+      <form id="profile-form">
+        <div class="builder">
+          <div class="preview-card">
+            <canvas id="preview" width="450" height="340" aria-label="Animated fighter preview"></canvas>
+            <div class="preview-title"><strong id="role-title"></strong><small id="role-stats"></small></div>
+          </div>
+          <div class="build-fields">
+            <div class="input-row">
+              <label>Fighter name<input id="fighter-name" maxlength="18" autocomplete="nickname" placeholder="Fighter"></label>
+              <label id="room-field">Room code<input id="room-code" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" spellcheck="false" required></label>
+            </div>
+            <fieldset><legend>Class</legend><div class="class-row" id="classes"></div></fieldset>
+            <fieldset><legend>Folk</legend><div class="choices" id="races"></div></fieldset>
+            <div class="input-row swatch-row">
+              <fieldset><legend>Outfit</legend><div class="choices" id="colors"></div></fieldset>
+              <fieldset><legend>Skin</legend><div class="choices" id="skins"></div></fieldset>
+            </div>
+            <div class="inline">
+              <button class="primary" id="submit-fighter">Join lobby</button>
+              <button class="quiet" id="cancel-edit" type="button" hidden>Cancel</button>
+            </div>
+            <div class="moves" id="move-list"></div>
+          </div>
+        </div>
+      </form>
+    </section>
+    <section id="lobby" class="page" hidden>
+      <div class="lobby-head">
+        <div><span class="overline">Emberwild</span><h1>Forest Shrine</h1></div>
+        <div class="inline"><button id="fullscreen-lobby" class="quiet" type="button" hidden>Fullscreen</button><button id="leave" class="quiet" type="button">Leave</button></div>
+      </div>
+      <div class="lobby-grid">
+        <div class="roster-panel">
+          <div class="roster-heading"><h2>Fighters</h2><span id="fighter-count"></span></div>
+          <ul id="roster"></ul>
+          <p id="host-tip"></p>
+          <p class="ember-tip"><strong>Emberball</strong> · Tap Attack near the ember to bat it. Hold a direction to place your shot. Returns add heat. At four heat, the next impact explodes.</p>
+          <div class="inline lobby-actions">
+            <button class="primary" id="start" type="button" hidden>Start round</button>
+            <button id="add-bot" type="button" hidden>Add bot</button>
+            <button id="remove-bot" type="button" hidden>Remove bot</button>
+            <button id="edit" type="button" hidden>Edit fighter</button>
+          </div>
+        </div>
+        <aside class="invite">
+          <h2>Scan to join</h2>
+          <img id="qr" alt="Scan this QR code to join the room" width="210" height="210">
+          <div class="room-code" id="invite-code"></div>
+          <p>Connect to the same Wi-Fi.</p>
+          <button id="copy" type="button">Copy invite</button>
+          <a class="back" id="watch-link" target="_blank" rel="noopener" hidden>Open spectator view</a>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <section id="match" class="match" hidden>
+    <canvas id="battle" aria-label="Live Forest Shrine arena"></canvas>
+    <div class="hud">
+      <div class="hud-you"><span id="hud-label">Forest Shrine</span><div id="health-track" hidden><span id="health"></span></div><small id="hud-health"></small></div>
+      <div class="chronometer"><strong id="time">1:30</strong><span id="round-goal">First to 5 KOs</span></div>
+      <button id="match-menu" class="quiet" type="button" aria-label="Match options" aria-expanded="false">⋯</button>
+      <div id="match-options" hidden>
+        <button id="sound-match" type="button" aria-pressed="false">Sound off</button>
+        <button id="fullscreen-match" type="button">Fullscreen</button>
+        <button id="exit-match" type="button">Leave room</button>
+      </div>
+    </div>
+    <div id="ember-status" class="ember-status" aria-label="Emberball heat">
+      <span id="ember-label">Emberball</span><div id="ember-heat" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <ol id="live-scores" aria-label="Leaderboard"></ol>
+    <ol id="feed" aria-label="Recent knockouts"></ol>
+    <div id="announcement" aria-live="polite"></div>
+    <div class="controls" id="controls" hidden>
+      <div id="stick" class="stick" aria-label="Drag to move"><span id="knob"></span></div>
+      <div class="combat">
+        <button id="d" class="action dodge" type="button"><i></i><b>»</b><small>Dodge</small></button>
+        <button id="s" class="action skill" type="button"><i></i><b>✦</b><small>Skill</small></button>
+        <button id="a" class="action attack" type="button"><i></i><b>⚔</b><small>Attack</small></button>
+      </div>
+      <div class="keyboard-hint">WASD to move · J attack · K skill · Space dodge</div>
+    </div>
+    <div class="results-wrap" id="results" hidden>
+      <div class="results-card">
+        <span class="overline">Round complete</span><h2 id="victor"></h2><ol id="standings"></ol>
+        <div class="inline">
+          <button class="primary" id="replay" type="button" hidden>Play again</button>
+          <button id="return-lobby" type="button" hidden>Back to lobby</button>
+          <button id="leave-results" type="button">Leave room</button>
+        </div>
+        <p id="waiting-replay" hidden>Waiting for the host.</p>
+      </div>
+    </div>
+  </section>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

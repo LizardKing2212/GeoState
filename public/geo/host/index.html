@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GEOSTATE: Geometric Conquest - Big Screen Host</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/geo/host/style.css">
+</head>
+<body>
+  <div id="game-container">
+    <!-- Main 60fps Geometric Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Dominance HUD Bar -->
+    <header id="top-hud">
+      <div class="hud-left">
+        <span class="hud-logo">GEO<span class="accent">STATE</span></span>
+        <span class="hud-room-tag">ROOM <span id="hud-room-code">----</span></span>
+      </div>
+
+      <!-- Segmented Dominance Bar across all players -->
+      <div id="dominance-container">
+        <div id="dominance-bar"></div>
+      </div>
+
+      <!-- King of the Hill Live Leaderboard Banner -->
+      <div id="koth-hud" class="koth-hud-banner" style="display: none;">
+        <div class="koth-core-badge">👑 THE QUANTUM CORE</div>
+        <div class="koth-holder-pill" id="koth-holder-pill">
+          <span class="koth-pill-label">HOLDER:</span>
+          <span class="koth-pill-name" id="koth-holder-name">UNCLAIMED</span>
+        </div>
+        <div class="koth-scores-list" id="koth-scores-list"></div>
+      </div>
+
+      <div class="hud-right">
+        <div id="game-clock">00:00</div>
+        <button id="btn-host-fullscreen" class="icon-btn" title="Toggle Fullscreen">⛶</button>
+        <button id="btn-audio-toggle" class="icon-btn" title="Toggle Sound">🔊</button>
+        <a href="/" class="icon-btn menu-link-btn" title="Back to Main Menu">Menu</a>
+      </div>
+    </header>
+
+    <!-- Live Event Feed (Top Right) -->
+    <div id="event-feed"></div>
+
+    <!-- Active Factions Panel (Left Floating Strip) -->
+    <div id="factions-panel"></div>
+
+    <!-- Lobby Overlay (Pre-Game Screen) -->
+    <div id="lobby-overlay" class="overlay active">
+      <div class="lobby-card">
+        <div class="lobby-top-nav">
+          <a href="/" class="back-menu-link">← Main Menu</a>
+          <button type="button" id="btn-lobby-fullscreen" class="icon-btn">⛶ Fullscreen</button>
+        </div>
+        <div class="lobby-header">
+          <div class="lobby-badge">BIG SCREEN SPECTATOR DISPLAY</div>
+          <h1>GEO<span class="accent">STATE</span></h1>
+          <p class="lobby-subtitle">Display this battlefield on a TV or monitor while players connect from their phones or browsers.</p>
+        </div>
+
+        <div class="lobby-body">
+          <!-- QR Code & Connection Column -->
+          <div class="lobby-col qr-col">
+            <div class="qr-frame">
+              <img id="qr-img" src="" alt="Scan to join on phone">
+              <div class="scan-hint">Scan with Smartphone Camera</div>
+            </div>
+            <div class="room-code-display">
+              <span class="code-label">ROOM CODE</span>
+              <span id="lobby-room-code" class="code-val">----</span>
+            </div>
+            <div id="join-url-text" class="join-url">Connecting...</div>
+            <button type="button" id="btn-copy-join-url" class="btn-copy-link">📋 Copy Invite Link</button>
+            <ol class="host-steps">
+              <li>Scan QR code or open link on your phone</li>
+              <li>Pick your callsign &amp; faction color</li>
+              <li>Add AI Bots if desired &amp; press Start</li>
+            </ol>
+          </div>
+
+          <!-- Roster & Match Setup Column -->
+          <div class="lobby-col roster-col">
+            <div class="section-title">COMMAND ROSTER (<span id="player-count">0</span>/10)</div>
+            <div id="roster-list" class="roster-list">
+              <!-- Dynamically populated -->
+            </div>
+
+            <div class="roster-actions">
+              <button id="btn-add-bot" class="cyber-btn secondary">+ Add AI Bot</button>
+              <div class="mode-picker">
+                <span class="mode-label">GAME MODE:</span>
+                <button class="mode-btn active" data-mode="ffa">⚔️ Free-For-All</button>
+                <button class="mode-btn" data-mode="teams">🤝 Team Conquest</button>
+                <button class="mode-btn" data-mode="koth">👑 King of the Hill</button>
+              </div>
+              <div class="diff-picker">
+                <span class="diff-label">AI DIFFICULTY:</span>
+                <button class="diff-btn" data-diff="casual">🟢 Casual</button>
+                <button class="diff-btn active" data-diff="normal">🟡 Medium</button>
+                <button class="diff-btn" data-diff="expert">🔴 Extreme</button>
+              </div>
+              <div class="map-preset-picker">
+                <span class="preset-label">MAP:</span>
+                <button class="preset-btn" data-preset="standard">24 Nodes</button>
+                <button class="preset-btn active" data-preset="large">34 Nodes</button>
+                <button class="preset-btn" data-preset="epic">42 Nodes</button>
+                <button class="preset-btn" data-preset="colossal">54 Nodes</button>
+              </div>
+            </div>
+
+            <button id="btn-start-game" class="cyber-btn primary start-btn">
+              START CONQUEST (SPACE)
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby-footer">
+          <span>✦ 100% Real-Time Troop Streaming</span>
+          <span>✦ 1-for-1 Stream Cancellation Clashes</span>
+          <span>✦ Tap-to-Send Mobile Controls</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory Overlay -->
+    <div id="victory-overlay" class="overlay">
+      <div class="victory-card">
+        <div class="victory-crown">👑</div>
+        <h2 id="victory-title">DOMINATION ACHIEVED</h2>
+        <h1 id="winner-name" class="winner-glow">COMMANDER</h1>
+        <p id="victory-desc">Has united the entire geometric constellation under one banner.</p>
+
+        <div class="victory-stats-grid">
+          <div class="v-stat">
+            <span class="v-val" id="v-stat-sectors">0</span>
+            <span class="v-lbl">Sectors Conquered</span>
+          </div>
+          <div class="v-stat">
+            <span class="v-val" id="v-stat-troops">0</span>
+            <span class="v-lbl">Troops Replicated</span>
+          </div>
+          <div class="v-stat">
+            <span class="v-val" id="v-stat-clashes">0</span>
+            <span class="v-lbl">Enemy Units Clashed</span>
+          </div>
+          <div class="v-stat">
+            <span class="v-val" id="v-stat-time">0m 0s</span>
+            <span class="v-lbl">Conquest Time</span>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 14px; justify-content: center; margin-top: 14px; width: 100%;">
+          <button id="btn-return-lobby" class="cyber-btn secondary" style="flex: 1; max-width: 240px;">
+            RETURN TO LOBBY (L)
+          </button>
+          <button id="btn-play-again" class="cyber-btn primary" style="flex: 1; max-width: 240px;">
+            PLAY AGAIN (SPACE)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client Libraries -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/geoConstants.js"></script>
+  <script src="/geo/host/audio.js"></script>
+  <script src="/geo/host/host.js"></script>
+</body>
+</html>
