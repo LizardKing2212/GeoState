@@ -12,13 +12,14 @@ class GeoRoom {
     this.lastActivityAt = Date.now();
     this.state = 'lobby'; // 'lobby' | 'playing' | 'game_over'
     this.gameTime = 0;
-    this.mapPreset = 'large'; // 'standard' (24) | 'large' (34) | 'epic' (38)
+    this.mapPreset = 'large'; // 'standard' (24) | 'large' (34) | 'epic' (42) | 'colossal' (54)
+    this.mapStyle = GeoRoom.pickRandomMapStyle();
 
     this.players = new Map(); // socketId -> Player
     this.aiBots = new Map(); // botId -> Bot
 
     // Map generation
-    this.mapData = GeoMapGenerator.generateMap(this.mapPreset);
+    this.mapData = GeoMapGenerator.generateMap(this.mapPreset, this.mapStyle);
     this.nodes = this.mapData.nodes;
     this.connections = this.mapData.connections;
     this.syncHillNodeMode();
@@ -211,15 +212,49 @@ class GeoRoom {
     return false;
   }
 
+  regenerateMap() {
+    this.mapData = GeoMapGenerator.generateMap(this.mapPreset, this.mapStyle);
+    this.nodes = this.mapData.nodes.map(n => ({
+      ...n,
+      owner: null,
+      garrison: n.initialGarrison || 15,
+      spawnAcc: 0,
+      wallHp: 0,
+      wallMaxHp: 30,
+      walls: []
+    }));
+    this.connections = this.mapData.connections;
+    this.syncHillNodeMode();
+  }
+
   setMapPreset(preset) {
     if (this.state !== 'lobby') return false;
     const validPresets = ['standard', 'large', 'epic', 'colossal'];
     if (!validPresets.includes(preset)) return false;
     this.mapPreset = preset;
-    this.mapData = GeoMapGenerator.generateMap(this.mapPreset);
-    this.nodes = this.mapData.nodes;
-    this.connections = this.mapData.connections;
-    this.syncHillNodeMode();
+    this.regenerateMap();
+    return true;
+  }
+
+  static pickRandomMapStyle(excludeStyle = null) {
+    const styles = (GEO_CONSTANTS.MAP_STYLES || []).map(s => s.id);
+    const pool = styles.length > 0 ? styles : ['constellation', 'twin_galaxies', 'ring_belt', 'quadrants'];
+    const filtered = (excludeStyle && pool.length > 1) ? pool.filter(s => s !== excludeStyle) : pool;
+    return filtered[Math.floor(Math.random() * filtered.length)];
+  }
+
+  randomizeMapStyle() {
+    this.mapStyle = GeoRoom.pickRandomMapStyle(this.mapStyle);
+    this.regenerateMap();
+    return this.mapStyle;
+  }
+
+  setMapStyle(style) {
+    if (this.state !== 'lobby') return false;
+    const validStyles = ['constellation', 'twin_galaxies', 'ring_belt', 'quadrants'];
+    if (!validStyles.includes(style)) return false;
+    this.mapStyle = style;
+    this.regenerateMap();
     return true;
   }
 
@@ -456,19 +491,9 @@ class GeoRoom {
   resetToLobby() {
     this.state = 'lobby';
 
-    // Regenerate clean map for the new match
-    this.mapData = GeoMapGenerator.generateMap(this.mapPreset);
-    this.nodes = this.mapData.nodes.map(n => ({
-      ...n,
-      owner: null,
-      garrison: n.initialGarrison || 15,
-      spawnAcc: 0,
-      wallHp: 0,
-      wallMaxHp: 30,
-      walls: []
-    }));
-    this.connections = this.mapData.connections;
-    this.syncHillNodeMode();
+    // Roll a fresh random map style and regenerate clean map for the next match
+    this.mapStyle = GeoRoom.pickRandomMapStyle(this.mapStyle);
+    this.regenerateMap();
 
     this.resetRoundState();
   }
@@ -584,8 +609,13 @@ class GeoRoom {
 
     this.frameEvents.push({
       type: 'attack_launched',
+      ownerId: faction.id,
       sourceId: sourceNode.id,
       targetId: targetNode.id,
+      sourceX: sourceNode.x,
+      sourceY: sourceNode.y,
+      targetX: targetNode.x,
+      targetY: targetNode.y,
       color: faction.color.hex,
       count: sendCount
     });
@@ -2822,28 +2852,35 @@ class GeoRoom {
       roomCode: this.code,
       state: this.state,
       gameMode: this.gameMode,
+      mapPreset: this.mapPreset,
+      mapStyle: this.mapStyle,
       activeAims: Array.from(this.activeAims.values()),
       gameTime: this.gameTime,
       difficulty: this.difficulty,
-      nodes: this.nodes.map(n => ({
-        id: n.id,
-        name: (this.gameMode === 'koth' && n.isHill) ? 'The Quantum Core' : (n.name === 'The Quantum Core' ? (n.baseName || 'Omega Nexus') : n.name),
-        x: n.x,
-        y: n.y,
-        radius: n.radius,
-        shape: n.shape,
-        type: n.type,
-        owner: n.owner,
-        ownerTeam: n.owner ? this.normalizeTeamId(this.getFaction(n.owner)?.team) : null,
-        isHill: Boolean(this.gameMode === 'koth' && n.isHill),
-        garrison: n.garrison,
-        maxGarrison: n.maxGarrison,
-        wallHp: n.wallHp || 0,
-        wallMaxHp: n.wallMaxHp || 30,
-        walls: n.walls || [],
-        polygon: n.polygon || [],
-        color: n.owner ? (this.getFaction(n.owner)?.color || GEO_CONSTANTS.NEUTRAL_COLOR) : GEO_CONSTANTS.NEUTRAL_COLOR
-      })),
+      nodes: this.nodes.map(n => {
+        const f = n.owner ? this.getFaction(n.owner) : null;
+        return {
+          id: n.id,
+          name: (this.gameMode === 'koth' && n.isHill) ? 'The Quantum Core' : (n.name === 'The Quantum Core' ? (n.baseName || 'Omega Nexus') : n.name),
+          x: n.x,
+          y: n.y,
+          radius: n.radius,
+          shape: n.shape,
+          type: n.type,
+          owner: n.owner,
+          ownerTeam: f ? this.normalizeTeamId(f.team) : null,
+          prodLevel: f ? (f.upgrades?.production || 1) : 1,
+          speedLevel: f ? (f.upgrades?.speed || 1) : 1,
+          isHill: Boolean(this.gameMode === 'koth' && n.isHill),
+          garrison: n.garrison,
+          maxGarrison: n.maxGarrison,
+          wallHp: n.wallHp || 0,
+          wallMaxHp: n.wallMaxHp || 30,
+          walls: n.walls || [],
+          polygon: n.polygon || [],
+          color: f ? (f.color || GEO_CONSTANTS.NEUTRAL_COLOR) : GEO_CONSTANTS.NEUTRAL_COLOR
+        };
+      }),
       connections: this.connections,
       units: this.units.map(u => {
         const speed = (u.speed !== undefined) ? u.speed : GEO_CONSTANTS.UNIT_SPEED_BASE;
@@ -2926,6 +2963,8 @@ class GeoRoom {
       roomCode: this.roomCode,
       state: this.state,
       gameMode: this.gameMode,
+      mapPreset: this.mapPreset,
+      mapStyle: this.mapStyle,
       myTeam: faction.team || null,
       alliedAims,
       gameTime: Math.round(this.gameTime * 10) / 10,
@@ -2981,6 +3020,8 @@ class GeoRoom {
           shape: n.shape,
           owner: n.owner,
           ownerTeam: f ? this.normalizeTeamId(f.team) : null,
+          prodLevel: f ? (f.upgrades?.production || 1) : 1,
+          speedLevel: f ? (f.upgrades?.speed || 1) : 1,
           isHill: Boolean(this.gameMode === 'koth' && n.isHill),
           garrison: n.garrison,
           wallHp: n.wallHp || 0,

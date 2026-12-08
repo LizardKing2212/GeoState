@@ -506,6 +506,9 @@
   // Particle & Shockwave systems on mobile
   let particles = [];
   let shockwaves = [];
+  let floatingPopups = [];
+  let corridorFlashes = [];
+  const lastDeflectPopupByNode = new Map();
 
   // Static geometry cache for mobile performance (polygons & connections cached permanently)
   const cachedNodePolygons = new Map();
@@ -1243,6 +1246,9 @@
   socket.on('geo:player:lobby_reset', (data) => {
     playerSnapshot = null;
     clientUnits.clear();
+    floatingPopups = [];
+    corridorFlashes = [];
+    lastDeflectPopupByNode.clear();
     hasShownGlitchScreen = false;
     if (glitchOverlay) glitchOverlay.classList.remove('active');
     selectedNodeId = null;
@@ -1382,11 +1388,19 @@
     });
   }
 
-  socket.on('geo:game:started', () => {
+  socket.on('geo:game:started', (data = {}) => {
     try {
       hasShownGlitchScreen = false;
       playerSnapshot = null; // Clear old snapshot
       clientUnits.clear();
+      floatingPopups = [];
+      corridorFlashes = [];
+      lastDeflectPopupByNode.clear();
+      cachedConnections = [];
+      connectionsPath2D = null;
+      cachedNodePolygons.clear();
+      polygonPath2DCache.clear();
+      polygonBoundsCache.clear();
       if (glitchOverlay) glitchOverlay.classList.remove('active');
       selectedPhantomAbility = null;
       isWallPrimed = false;
@@ -1399,7 +1413,12 @@
     setScreen(battleScreen);
     handleMultiPassResize();
     vibrate([40, 60, 40]);
-    if (selectionTip) selectionTip.textContent = '🌐 10s STARTING SHIELDS ACTIVE ON ALL CITADELS!';
+    const styleObj = (window.GEO_CONSTANTS?.MAP_STYLES || []).find(s => s.id === data?.mapStyle);
+    if (selectionTip) {
+      selectionTip.textContent = styleObj
+        ? `🗺️ ${styleObj.badge} · 10s STARTING SHIELDS ACTIVE!`
+        : '🌐 10s STARTING SHIELDS ACTIVE ON ALL CITADELS!';
+    }
   });
 
   socket.on('geo:game:player_tick', (snap) => {
@@ -1495,6 +1514,54 @@
 
     updateUIFromSnapshot();
 
+  function spawnFloatingPopup(x, y, text, color = '#ffffff', size = 20) {
+    if (floatingPopups.length >= 40) floatingPopups.shift();
+    floatingPopups.push({
+      x,
+      y,
+      text,
+      color,
+      size,
+      vy: -50,
+      life: 1.2,
+      maxLife: 1.2
+    });
+  }
+
+  function findLargestOwnedRadarNode(ownerId) {
+    if (!playerSnapshot || !playerSnapshot.nodes || !ownerId) return null;
+    let best = null;
+    for (const n of playerSnapshot.nodes) {
+      if (n.owner === ownerId && (!best || n.garrison > best.garrison)) {
+        best = n;
+      }
+    }
+    return best;
+  }
+
+  function spawnAttackCorridorJuice(ev) {
+    if (ev.sourceX === undefined || ev.targetX === undefined) return;
+    if (corridorFlashes.length >= 34) corridorFlashes.shift();
+    corridorFlashes.push({
+      x1: ev.sourceX,
+      y1: ev.sourceY,
+      x2: ev.targetX,
+      y2: ev.targetY,
+      color: ev.color || '#00f0ff',
+      life: 1.0,
+      maxLife: 1.0
+    });
+    shockwaves.push({
+      x: ev.sourceX,
+      y: ev.sourceY,
+      radius: 18,
+      maxRadius: 60,
+      color: ev.color || '#00f0ff',
+      alpha: 0.65,
+      life: 0.45
+    });
+  }
+
     // Process server events (clashes & captures & phantom strikes)
     if (snap.events && snap.events.length > 0) {
       snap.events.forEach(ev => {
@@ -1504,6 +1571,7 @@
         } else if (ev.type === 'node_captured') {
           spawnCaptureShockwave(ev.x, ev.y, ev.color);
           spawnScorchMark(ev.x, ev.y, 42, ev.color);
+          spawnFloatingPopup(ev.x, ev.y - 38, 'CAPTURED!', ev.color || '#00f0ff', 22);
           screenShake = Math.max(screenShake, 8);
           playSfx('playCapture');
           if (ev.newOwner === myPlayerId) {
@@ -1514,10 +1582,19 @@
             selectionTip.textContent = `⚠️ LOST ${ev.nodeName.toUpperCase()}!`;
           }
         } else if (ev.type === 'attack_launched') {
+          spawnAttackCorridorJuice(ev);
           if (ev.ownerId === myPlayerId) playSfx('playLaunch');
         } else if (ev.type === 'upgrade_unlocked') {
+          const anchor = findLargestOwnedRadarNode(ev.factionId);
+          if (anchor) {
+            spawnFloatingPopup(anchor.x, anchor.y - 44, `⚡ ${ev.upgradeName.toUpperCase()} T${ev.level}`, ev.color || '#fbbf24', 19);
+          }
           if (ev.factionId === myPlayerId) playSfx('playUpgrade');
         } else if (ev.type === 'blitz_activated') {
+          const anchor = findLargestOwnedRadarNode(ev.factionId);
+          if (anchor) {
+            spawnFloatingPopup(anchor.x, anchor.y - 48, '🔥 3X OVERDRIVE!', '#ff2e63', 24);
+          }
           playSfx('playBlitz');
         } else if (ev.type === 'orbital_detonation') {
           playSfx('playOrbitalBlast');
@@ -1529,18 +1606,21 @@
           screenFlashColor = ev.color || '#ff2e63';
           vibrate([140, 80, 140]);
           if (ev.shieldAbsorbed && ev.nodeName) {
+            spawnFloatingPopup(ev.x, ev.y - 42, '🛡️ SHIELD BROKEN!', '#00f0ff', 22);
             if (ev.oldOwner === myPlayerId) {
               selectionTip.textContent = `🛡️ YOUR FORCE FIELD ABSORBED ORBITAL LASER AT ${ev.nodeName.toUpperCase()}!`;
             } else {
               selectionTip.textContent = `🛡️ FORCE FIELD SHIELD BROKEN BY ORBITAL LASER AT ${ev.nodeName.toUpperCase()}!`;
             }
           } else if (ev.demolishedToNeutral && ev.nodeName) {
+            spawnFloatingPopup(ev.x, ev.y - 42, '💥 WIPED OUT!', ev.color || '#ff2e63', 24);
             if (ev.oldOwner === myPlayerId) {
               selectionTip.textContent = `💥 YOUR SECTOR ${ev.nodeName.toUpperCase()} WAS WIPED OUT TO NEUTRAL!`;
             } else {
               selectionTip.textContent = `💥 ORBITAL LASER WIPED OUT ${ev.nodeName.toUpperCase()} TO NEUTRAL!`;
             }
           } else if (ev.nodeName) {
+            spawnFloatingPopup(ev.x, ev.y - 42, `-${ev.damageDealt || 0}`, ev.color || '#ff2e63', 23);
             if (ev.oldOwner === myPlayerId) {
               selectionTip.textContent = `💥 YOUR SECTOR ${ev.nodeName.toUpperCase()} TOOK 75% DAMAGE (-${ev.damageDealt || 0} TROOPS)!`;
             } else {
@@ -1548,18 +1628,35 @@
             }
           }
         } else if (ev.type === 'vortex_swallowed') {
+          playSfx('playVortexSwallow');
           spawnClashParticles(ev.x, ev.y, ev.color || '#ffffff', '#a855f7');
+        } else if (ev.type === 'phantom_rift_cast') {
+          playSfx('playVortex');
+        } else if (ev.type === 'orbital_targeted') {
+          playSfx('playOrbitalTarget');
         } else if (ev.type === 'phantom_emp_cast') {
+          playSfx('playEmp');
           spawnCaptureShockwave(ev.x, ev.y, '#00f0ff');
+          spawnFloatingPopup(ev.x, ev.y - 38, '⚡ EMP LOCK!', '#00f0ff', 21);
           screenShake = Math.max(screenShake, 7);
         } else if (ev.type === 'phantom_force_field_cast') {
+          playSfx('playShieldCast');
           spawnCaptureShockwave(ev.x, ev.y, '#00f0ff');
+          spawnFloatingPopup(ev.x, ev.y - 38, '🌐 SHIELD 10s', '#00f0ff', 21);
           screenShake = Math.max(screenShake, 8);
           selectionTip.textContent = `🌐 10s FORCE FIELD DEPLOYED ON ${ev.nodeName.toUpperCase()}!`;
           vibrate([70, 30, 70]);
         } else if (ev.type === 'force_field_deflect') {
+          playSfx('playShieldDeflect');
           spawnClashParticles(ev.x, ev.y, '#00f0ff', ev.unitColor || '#ffffff');
+          const nowMs = Date.now();
+          const key = ev.nodeId || 'deflect';
+          if (nowMs - (lastDeflectPopupByNode.get(key) || 0) > 550) {
+            lastDeflectPopupByNode.set(key, nowMs);
+            spawnFloatingPopup(ev.x, ev.y - 20, 'BLOCKED!', '#00f0ff', 17);
+          }
         } else if (ev.type === 'fire_rain_start') {
+          playSfx('playFireRainStart');
           screenShake = Math.max(screenShake, 14);
           vibrate([60, 40, 60]);
           if (ev.factionId === myPlayerId) {
@@ -1568,12 +1665,15 @@
             selectionTip.textContent = `🔥 INCOMING HELLFIRE MISSILE BARRAGE FROM ${ev.casterName.toUpperCase()}!`;
           }
         } else if (ev.type === 'fire_missile_detonation') {
+          playSfx('playFireMissileHit');
           spawnCaptureShockwave(ev.x, ev.y, '#ff5722');
           spawnScorchMark(ev.x, ev.y, 28, '#ff5722');
           screenShake = Math.max(screenShake, 3);
         } else if (ev.type === 'node_neutralized') {
+          playSfx('playCapture');
           spawnCaptureShockwave(ev.x, ev.y, '#94a3b8');
           spawnScorchMark(ev.x, ev.y, 45, '#ff5722');
+          spawnFloatingPopup(ev.x, ev.y - 38, '🔥 NEUTRALIZED!', '#ff5722', 22);
           screenShake = Math.max(screenShake, 10);
           vibrate([90, 40, 90]);
           if (ev.oldOwner === myPlayerId) {
@@ -1586,27 +1686,35 @@
             selectionTip.textContent = '🛰️ HELLFIRE BARRAGE DEPLETED. ORBITAL LASER RECHARGING.';
           }
         } else if (ev.type === 'wall_deployed') {
+          playSfx('playWallBuild');
           spawnCaptureShockwave(ev.x, ev.y, '#38bdf8');
+          spawnFloatingPopup(ev.x, ev.y - 38, '🛡️ WALL +30', '#38bdf8', 20);
           selectionTip.textContent = `🛡️ 30 HP KINETIC WALL BUILT ON ${ev.nodeName.toUpperCase()}!`;
           vibrate([60, 30, 60]);
         } else if (ev.type === 'wall_hit') {
+          playSfx('playWallHit');
           spawnClashParticles(ev.x, ev.y, '#38bdf8', ev.color || '#ffffff');
         } else if (ev.type === 'wall_breached') {
+          playSfx('playWallBreach');
           spawnCaptureShockwave(ev.x, ev.y, '#ff2e63');
           spawnScorchMark(ev.x, ev.y, 45, '#ff2e63');
+          spawnFloatingPopup(ev.x, ev.y - 34, '💥 BREACHED!', '#ff2e63', 22);
           screenShake = Math.max(screenShake, 14);
           screenFlash = 0.35;
           screenFlashColor = '#ff2e63';
           selectionTip.textContent = `💥 WALL BREACHED AT ${ev.nodeName.toUpperCase()}!`;
           vibrate([110, 50, 110]);
         } else if (ev.type === 'player_eliminated') {
+          playSfx('playEliminated');
           if (ev.factionId === myPlayerId && !hasShownGlitchScreen) {
             hasShownGlitchScreen = true;
             triggerEliminationGlitch();
           }
         } else if (ev.type === 'hill_captured') {
+          playSfx('playHillCaptured');
           spawnCaptureShockwave(ev.x || 1200, ev.y || 675, '#fbbf24');
           spawnScorchMark(ev.x || 1200, ev.y || 675, 55, '#fbbf24');
+          spawnFloatingPopup(1200, 620, '👑 CORE SEIZED!', '#fbbf24', 24);
           screenShake = Math.max(screenShake, 12);
           if (ev.ownerId === myPlayerId) {
             vibrate([50, 70, 50]);
@@ -3138,6 +3246,7 @@
 
       // 2. Draw Corridor Connections (Single GPU draw call)
       drawConnections(playerSnapshot.connections);
+      drawCorridorFlashes(dt);
 
       // 3. Draw Moving Troops on Client (Single-pass color batched chevrons, 0 save/restore churn)
       drawTroops(clientUnits);
@@ -3161,9 +3270,10 @@
       // 6C. Draw Active Hellfire Fire Rain Drag Reticle
       drawFireRainReticle();
 
-      // 7. Draw Shockwaves & Particles
+      // 7. Draw Shockwaves, Particles & Floating Combat Popups
       drawShockwaves(dt);
       drawParticles(dt);
+      drawFloatingPopups(dt);
     }
 
     // 8. Impact Flash Overlay
@@ -3341,6 +3451,41 @@
       }
       ctx.fill();
     }
+  }
+
+  // Draw active troop-dispatch corridor bursts & directional energy sparks
+  function drawCorridorFlashes(dt) {
+    if (corridorFlashes.length === 0) return;
+    ctx.save();
+    for (let i = corridorFlashes.length - 1; i >= 0; i--) {
+      const cf = corridorFlashes[i];
+      cf.life -= dt;
+      if (cf.life <= 0) {
+        corridorFlashes.splice(i, 1);
+        continue;
+      }
+      const progress = 1 - cf.life / cf.maxLife;
+      const alpha = (cf.life / cf.maxLife) * 0.65;
+      ctx.strokeStyle = hexToRgba(cf.color, alpha);
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([16, 12]);
+      ctx.lineDashOffset = -progress * 140;
+      ctx.beginPath();
+      ctx.moveTo(cf.x1, cf.y1);
+      ctx.lineTo(cf.x2, cf.y2);
+      ctx.stroke();
+
+      const px = cf.x1 + (cf.x2 - cf.x1) * progress;
+      const py = cf.y1 + (cf.y2 - cf.y1) * progress;
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = Math.min(1, alpha * 1.4);
+      ctx.beginPath();
+      ctx.arc(px, py, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   // Draw Moving Troops on Mobile Client using ultra-fast single-pass color batching
@@ -3538,12 +3683,40 @@
       ctx.lineWidth = 4.0;
       ctx.stroke();
 
-      // Inner Dark Core / Tech Ring
-      ctx.strokeStyle = hexToRgba(colorHex, 0.35);
-      ctx.lineWidth = 1.6;
+      // Inner Dark Core / Tech Ring (enhanced visually by Spawn Rate Tier 2-5)
+      const prodLevel = node.prodLevel || 1;
+      ctx.strokeStyle = hexToRgba(colorHex, prodLevel >= 3 ? 0.6 : 0.35);
+      ctx.lineWidth = prodLevel >= 3 ? 2.2 : 1.6;
       ctx.beginPath();
       ctx.arc(node.x, node.y, visualRadius * 0.72, 0, Math.PI * 2);
       ctx.stroke();
+
+      if (!isNeutral && prodLevel >= 2) {
+        ctx.strokeStyle = hexToRgba(outlineHex, 0.78);
+        ctx.lineWidth = prodLevel >= 4 ? 2.8 : 2.0;
+        ctx.setLineDash(prodLevel >= 4 ? [12, 8] : [8, 12]);
+        ctx.lineDashOffset = -pulseAngle * (10 + prodLevel * 4);
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, visualRadius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const pipCount = Math.min(4, prodLevel - 1);
+        const pipRadius = visualRadius + 11;
+        for (let t = 0; t < pipCount; t++) {
+          const ang = -Math.PI / 2 + (t - (pipCount - 1) / 2) * 0.30;
+          const px = node.x + Math.cos(ang) * pipRadius;
+          const py = node.y + Math.sin(ang) * pipRadius;
+          ctx.fillStyle = prodLevel >= 5 ? '#ffffff' : outlineHex;
+          ctx.beginPath();
+          ctx.moveTo(px, py - 4);
+          ctx.lineTo(px + 4, py);
+          ctx.lineTo(px, py + 4);
+          ctx.lineTo(px - 4, py);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
 
       // Overdrive Flame Corona on Blitz
       if (isBlitzActive) {
@@ -3788,7 +3961,33 @@
     ctx.restore();
   }
 
-
+  // Draw Floating Combat / Capture / Upgrade Popups
+  function drawFloatingPopups(dt) {
+    if (floatingPopups.length === 0) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const scaleBoost = Math.max(1, 0.85 / Math.max(renderScale, 0.35));
+    for (let i = floatingPopups.length - 1; i >= 0; i--) {
+      const fp = floatingPopups[i];
+      fp.y += fp.vy * dt;
+      fp.vy *= Math.max(0.85, 1 - dt * 1.8);
+      fp.life -= dt;
+      if (fp.life <= 0) {
+        floatingPopups.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.min(1, (fp.life / fp.maxLife) * 1.4);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = `900 ${Math.round(fp.size * scaleBoost)}px Orbitron, sans-serif`;
+      ctx.lineWidth = Math.max(3, 3.5 * scaleBoost);
+      ctx.strokeStyle = 'rgba(4, 7, 13, 0.92)';
+      ctx.strokeText(fp.text, fp.x, fp.y);
+      ctx.fillStyle = fp.color;
+      ctx.fillText(fp.text, fp.x, fp.y);
+    }
+    ctx.restore();
+  }
 
   // ===================================================
   // PHANTOM HAZARDS DRAWING (VORTICES, EMPS, ORBITAL STRIKES)

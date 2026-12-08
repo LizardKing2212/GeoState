@@ -65,6 +65,14 @@ const GEO_CONSTANTS = {
     { id: 'colossal', name: 'Colossal', nodeCount: 54, label: '54 Sectors', badge: '☄️ COLOSSAL (54)' }
   ],
 
+  // Map Layout Styles
+  MAP_STYLES: [
+    { id: 'constellation', name: 'Constellation', badge: '🌌 CONSTELLATION', desc: 'Balanced open galaxy with central Omega Nexus' },
+    { id: 'twin_galaxies', name: 'Twin Galaxies', badge: '⚔️ TWIN GALAXIES', desc: 'Two rival clusters bridged by 3 central chokepoints' },
+    { id: 'ring_belt', name: 'Orbital Ring', badge: '🪐 ORBITAL RING', desc: 'Fortified outer ring around a rich inner Vault' },
+    { id: 'quadrants', name: 'Four Quadrants', badge: '💠 FOUR QUADRANTS', desc: 'Four distinct territories meeting at Crossroads' }
+  ],
+
   NEUTRAL_COLOR: {
     id: 'neutral',
     name: 'Neutral Sector',

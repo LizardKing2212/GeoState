@@ -103,6 +103,7 @@ function buildRoomPreview(room, code = '') {
     gameMode: room.gameMode,
     difficulty: room.difficulty,
     mapPreset: room.mapPreset,
+    mapStyle: room.mapStyle,
     maxPlayers: GEO_CONSTANTS.MAX_PLAYERS,
     totalFactions: factions.length,
     players: factions.map(f => ({
@@ -199,6 +200,8 @@ io.on('connection', (socket) => {
       qrDataUrl,
       localIp,
       difficulty: room.difficulty,
+      mapPreset: room.mapPreset,
+      mapStyle: room.mapStyle,
       constants: GEO_CONSTANTS,
       initialSnapshot: room.getHostSnapshot()
     });
@@ -260,6 +263,7 @@ io.on('connection', (socket) => {
       difficulty: room.difficulty,
       gameMode: room.gameMode,
       mapPreset: room.mapPreset,
+      mapStyle: room.mapStyle,
       constants: GEO_CONSTANTS,
       isHost: true,
       isSolo,
@@ -269,8 +273,8 @@ io.on('connection', (socket) => {
 
     if (isSolo) {
       room.startGame();
-      io.to(socket.id).emit('geo:game:started');
-      console.log(`[GeoState Solo] Started solo room ${roomCode} (${targetBots} bots)`);
+      io.to(socket.id).emit('geo:game:started', { mapStyle: room.mapStyle });
+      console.log(`[GeoState Solo] Started solo room ${roomCode} (${targetBots} bots, style: ${room.mapStyle})`);
     } else {
       console.log(`[GeoState Host+Play] Created room ${roomCode} on ${joinUrl}`);
     }
@@ -295,21 +299,24 @@ io.on('connection', (socket) => {
     socket.emit('geo:player:room_preview', buildRoomPreview(room, cleanCode));
   });
 
+  function emitPresetUpdated(roomCode, room) {
+    room.lastActivityAt = Date.now();
+    io.to(`geo_host_${roomCode}`).emit('geo:host:preset_changed', {
+      preset: room.mapPreset,
+      snapshot: room.getHostSnapshot()
+    });
+    io.to(`geo_player_${roomCode}`).emit('geo:player:preset_changed', {
+      preset: room.mapPreset,
+      nodeCount: room.nodes.length
+    });
+  }
+
   // Geo Host changes map preset
   socket.on('geo:host:set_preset', ({ preset }) => {
     const roomCode = socketToGeoRoom.get(socket.id);
     const room = geoRooms.get(roomCode);
-    if (room && room.hostSocketId === socket.id) {
-      if (room.setMapPreset(preset)) {
-        io.to(`geo_host_${roomCode}`).emit('geo:host:preset_changed', {
-          preset: room.mapPreset,
-          snapshot: room.getHostSnapshot()
-        });
-        io.to(`geo_player_${roomCode}`).emit('geo:player:preset_changed', {
-          preset: room.mapPreset,
-          nodeCount: room.nodes.length
-        });
-      }
+    if (room && room.hostSocketId === socket.id && room.setMapPreset(preset)) {
+      emitPresetUpdated(roomCode, room);
     }
   });
 
@@ -317,17 +324,8 @@ io.on('connection', (socket) => {
   socket.on('geo:player:set_preset', ({ preset }) => {
     const roomCode = socketToGeoRoom.get(socket.id);
     const room = geoRooms.get(roomCode);
-    if (room && room.state === 'lobby') {
-      if (room.setMapPreset(preset)) {
-        io.to(`geo_host_${roomCode}`).emit('geo:host:preset_changed', {
-          preset: room.mapPreset,
-          snapshot: room.getHostSnapshot()
-        });
-        io.to(`geo_player_${roomCode}`).emit('geo:player:preset_changed', {
-          preset: room.mapPreset,
-          nodeCount: room.nodes.length
-        });
-      }
+    if (room && room.state === 'lobby' && room.setMapPreset(preset)) {
+      emitPresetUpdated(roomCode, room);
     }
   });
 
@@ -434,29 +432,31 @@ io.on('connection', (socket) => {
     if (room && room.hostSocketId === socket.id) {
       room.startGame();
       room.lastActivityAt = Date.now();
-      io.to(`geo_host_${roomCode}`).emit('geo:game:started');
-      io.to(`geo_player_${roomCode}`).emit('geo:game:started');
+      io.to(`geo_host_${roomCode}`).emit('geo:game:started', { mapStyle: room.mapStyle });
+      io.to(`geo_player_${roomCode}`).emit('geo:game:started', { mapStyle: room.mapStyle });
       room.players.forEach((_, playerId) => {
         io.to(playerId).emit('geo:game:started');
       });
       io.to(`geo_watch_${roomCode}`).emit('geo:player:room_preview', buildRoomPreview(room, roomCode));
-      console.log(`[GeoState] Started game in room ${roomCode}`);
+      console.log(`[GeoState] Started game in room ${roomCode} (style: ${room.mapStyle})`);
     }
   });
 
-  // Geo Host restarts game (immediate rematch)
+  // Geo Host restarts game (immediate rematch with a fresh random map layout)
   socket.on('geo:host:restart_game', () => {
     const roomCode = socketToGeoRoom.get(socket.id);
     const room = geoRooms.get(roomCode);
     if (room && room.hostSocketId === socket.id) {
+      room.randomizeMapStyle();
       room.startGame();
       room.lastActivityAt = Date.now();
-      io.to(`geo_host_${roomCode}`).emit('geo:game:started');
-      io.to(`geo_player_${roomCode}`).emit('geo:game:started');
+      io.to(`geo_host_${roomCode}`).emit('geo:game:started', { mapStyle: room.mapStyle });
+      io.to(`geo_player_${roomCode}`).emit('geo:game:started', { mapStyle: room.mapStyle });
       room.players.forEach((_, playerId) => {
         io.to(playerId).emit('geo:game:started');
       });
       io.to(`geo_watch_${roomCode}`).emit('geo:player:room_preview', buildRoomPreview(room, roomCode));
+      console.log(`[GeoState] Restarted rematch in room ${roomCode} (style: ${room.mapStyle})`);
     }
   });
 
@@ -471,13 +471,16 @@ io.on('connection', (socket) => {
         snapshot: room.getHostSnapshot(),
         players: room.getAllFactions(),
         gameMode: room.gameMode,
-        difficulty: room.difficulty
+        difficulty: room.difficulty,
+        mapPreset: room.mapPreset,
+        mapStyle: room.mapStyle
       });
       io.to(`geo_player_${roomCode}`).emit('geo:player:lobby_reset', {
         roomCode,
         gameMode: room.gameMode,
         difficulty: room.difficulty,
         mapPreset: room.mapPreset,
+        mapStyle: room.mapStyle,
         players: room.getAllFactions()
       });
       io.to(`geo_watch_${roomCode}`).emit('geo:player:room_preview', buildRoomPreview(room, roomCode));
@@ -533,6 +536,7 @@ io.on('connection', (socket) => {
       difficulty: room.difficulty,
       gameMode: room.gameMode,
       mapPreset: room.mapPreset,
+      mapStyle: room.mapStyle,
       constants: GEO_CONSTANTS,
       isHost: room.hostSocketId === socket.id,
       isSolo: Boolean(room.isSolo)

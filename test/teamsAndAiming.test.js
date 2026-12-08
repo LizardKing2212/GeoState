@@ -291,8 +291,18 @@ assert.strictEqual(orbAllyCoords, false, 'castPhantomOrbital must reject targeti
 
 // Test Orbital Strike blast does not harm allied units
 console.log('  6b-2. Testing Orbital Strike blast does not harm allied units...');
-// Orbital called in open space at (800, 800)
-const orbX = 800, orbY = 800;
+// Pick genuine open space away from all sectors regardless of randomized map layout
+let orbX = 800, orbY = 800;
+outerOrbSearch:
+for (let cy = 200; cy <= 1150; cy += 75) {
+  for (let cx = 250; cx <= 2150; cx += 75) {
+    if (phantomRoom.nodes.every(n => Math.hypot(n.x - cx, n.y - cy) > (n.radius + 80))) {
+      orbX = cx;
+      orbY = cy;
+      break outerOrbSearch;
+    }
+  }
+}
 const orbEnemyResult = phantomRoom.castPhantomOrbital(blueP1.id, orbX, orbY, null);
 assert.strictEqual(orbEnemyResult, true, 'Orbital strike in open space allowed');
 const activeOrb = phantomRoom.orbitalStrikes.find(s => s.x === orbX && s.y === orbY);

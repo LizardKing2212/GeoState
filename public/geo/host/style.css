@@ -802,9 +802,11 @@ body, html {
   color: #fca5a5;
 }
 
-.map-preset-picker {
+.map-preset-picker,
+.map-style-picker {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -814,7 +816,8 @@ body, html {
   letter-spacing: 1px;
 }
 
-.preset-btn {
+.preset-btn,
+.style-btn {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #cbd5e1;
@@ -826,9 +829,17 @@ body, html {
   transition: all 0.2s;
 }
 
-.preset-btn.active {
+.preset-btn:hover,
+.style-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.preset-btn.active,
+.style-btn.active {
   background: rgba(0, 240, 255, 0.2);
   border-color: var(--accent-cyan);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
   color: #fff;
 }
 
