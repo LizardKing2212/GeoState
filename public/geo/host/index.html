@@ -66,18 +66,19 @@
         <div class="lobby-body">
           <!-- QR Code & Connection Column -->
           <div class="lobby-col qr-col">
+            <div class="room-code-display">
+              <span class="code-label">JOIN CODE</span>
+              <span id="lobby-room-code" class="code-val">----</span>
+              <button type="button" id="btn-copy-room-code" class="btn-copy-code">📋 Copy Code</button>
+            </div>
             <div class="qr-frame">
               <img id="qr-img" src="" alt="Scan to join on phone">
               <div class="scan-hint">Scan with Smartphone Camera</div>
             </div>
-            <div class="room-code-display">
-              <span class="code-label">ROOM CODE</span>
-              <span id="lobby-room-code" class="code-val">----</span>
-            </div>
             <div id="join-url-text" class="join-url">Connecting...</div>
             <button type="button" id="btn-copy-join-url" class="btn-copy-link">📋 Copy Invite Link</button>
             <ol class="host-steps">
-              <li>Scan QR code or open link on your phone</li>
+              <li>Scan QR code, or open the link &amp; enter the 4-letter code</li>
               <li>Pick your callsign &amp; faction color</li>
               <li>Add AI Bots if desired &amp; press Start</li>
             </ol>

@@ -27,6 +27,9 @@
   const lobbyColorStatus = document.getElementById('lobby-color-status');
   const joinColorPalette = document.getElementById('join-color-palette');
   const lobbyHostInvite = document.getElementById('lobby-host-invite');
+  const lobbyHostCode = document.getElementById('lobby-host-code');
+  const btnLobbyCopyCode = document.getElementById('btn-lobby-copy-code');
+  const lobbyQrCodeText = document.getElementById('lobby-qr-code-text');
   const btnLobbyCopyLink = document.getElementById('btn-lobby-copy-link');
   const btnLobbyToggleQr = document.getElementById('btn-lobby-toggle-qr');
   const lobbyQrWrap = document.getElementById('lobby-qr-wrap');
@@ -372,6 +375,8 @@
     }
     if (lobbyQrImg && hostQrDataUrl) lobbyQrImg.src = hostQrDataUrl;
     if (lobbyJoinUrl) lobbyJoinUrl.textContent = hostJoinUrl;
+    if (lobbyHostCode && currentRoomCode) lobbyHostCode.textContent = currentRoomCode;
+    if (lobbyQrCodeText && currentRoomCode) lobbyQrCodeText.textContent = currentRoomCode;
   }
 
   function renderLobbyColorPalette(players = lastRosterPlayers) {
@@ -1043,6 +1048,19 @@
       window.geoAudio.muted = !window.geoAudio.muted;
       syncSoundButton();
       vibrate(20);
+    });
+  }
+
+  if (btnLobbyCopyCode) {
+    btnLobbyCopyCode.addEventListener('click', async () => {
+      if (!currentRoomCode) return;
+      try {
+        await navigator.clipboard.writeText(currentRoomCode);
+        btnLobbyCopyCode.textContent = '✓';
+        setTimeout(() => { btnLobbyCopyCode.textContent = 'Copy'; }, 1800);
+      } catch {
+        btnLobbyCopyCode.textContent = currentRoomCode;
+      }
     });
   }
 

@@ -21,6 +21,7 @@
   const btnHostFullscreen = document.getElementById('btn-host-fullscreen');
   const btnLobbyFullscreen = document.getElementById('btn-lobby-fullscreen');
   const btnCopyJoinUrl = document.getElementById('btn-copy-join-url');
+  const btnCopyRoomCode = document.getElementById('btn-copy-room-code');
   const lobbyOverlay = document.getElementById('lobby-overlay');
   const victoryOverlay = document.getElementById('victory-overlay');
   const gameClock = document.getElementById('game-clock');
@@ -131,6 +132,19 @@
       } catch {
         btnCopyJoinUrl.textContent = 'Copy from URL above';
         setTimeout(() => { btnCopyJoinUrl.textContent = '📋 Copy Invite Link'; }, 2000);
+      }
+    });
+  }
+
+  if (btnCopyRoomCode) {
+    btnCopyRoomCode.addEventListener('click', async () => {
+      if (!roomCode) return;
+      try {
+        await navigator.clipboard.writeText(roomCode);
+        btnCopyRoomCode.textContent = '✓ Copied Code!';
+        setTimeout(() => { btnCopyRoomCode.textContent = '📋 Copy Code'; }, 2000);
+      } catch {
+        btnCopyRoomCode.textContent = roomCode;
       }
     });
   }

@@ -431,10 +431,63 @@ html, body {
   width: 100%;
   max-width: 320px;
   margin: 0 auto 10px;
-  padding: 10px;
-  background: rgba(0, 240, 255, 0.06);
-  border: 1px solid rgba(0, 240, 255, 0.25);
-  border-radius: 12px;
+  padding: 12px;
+  background: rgba(0, 240, 255, 0.07);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  border-radius: 14px;
+}
+
+.host-code-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(5, 8, 17, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.45);
+}
+
+.host-code-label {
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+}
+
+.host-code-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 12px rgba(0, 240, 255, 0.5);
+}
+
+.mini-copy-code-btn {
+  background: rgba(0, 240, 255, 0.16);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  color: #e0f7ff;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.lobby-qr-code-note {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  letter-spacing: 1px;
+}
+
+.lobby-qr-code-note strong {
+  color: var(--accent-cyan);
+  letter-spacing: 2px;
 }
 
 .host-invite-actions {

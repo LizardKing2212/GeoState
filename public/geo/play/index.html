@@ -66,12 +66,18 @@
 
         <!-- Host + Play Invite Panel (visible only when this device is the room host) -->
         <div id="lobby-host-invite" class="lobby-host-invite" style="display: none;">
+          <div class="host-code-banner">
+            <span class="host-code-label">JOIN CODE</span>
+            <span id="lobby-host-code" class="host-code-value">----</span>
+            <button type="button" id="btn-lobby-copy-code" class="mini-copy-code-btn">Copy</button>
+          </div>
           <div class="host-invite-actions">
             <button type="button" id="btn-lobby-copy-link" class="mini-action-btn">📋 Copy Invite Link</button>
             <button type="button" id="btn-lobby-toggle-qr" class="mini-action-btn">📷 QR Code</button>
           </div>
           <div id="lobby-qr-wrap" class="lobby-qr-wrap" style="display: none;">
             <img id="lobby-qr-img" src="" alt="Scan to join room">
+            <div class="lobby-qr-code-note">Or enter code: <strong id="lobby-qr-code-text">----</strong></div>
             <div id="lobby-join-url" class="lobby-join-url"></div>
           </div>
         </div>
